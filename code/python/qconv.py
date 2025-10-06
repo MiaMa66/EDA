@@ -384,7 +384,7 @@ REQUIRED_GAT_KEYS = [
 ]
 
 
-class GATConvQ(MessagePassingQ):
+class GATConvQ(MessagePassingQ):##这里实现了多heads
     def __init__(
         self,
         in_channels,

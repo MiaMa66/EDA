@@ -24,7 +24,7 @@ def create_quantizer(qtype, qbits, ste, momentum, percentile, signed, sample_pro
     else:
         raise NotImplementedError
 
-
+# sign_input只控制输入量化,CitGAT均为有符号量化
 def make_quantizers(qtype, qbits, sign_input, ste, momentum, percentile, sample_prop, q_input=True, q_weight=True, q_features=True):
     layer_quantizers = {
         "inputs": create_quantizer(
@@ -55,6 +55,7 @@ def make_quantizers(qtype, qbits, sign_input, ste, momentum, percentile, sample_
             qtype if q_features else "FP32", qbits, ste, momentum, percentile, True, sample_prop
         ),
     }
+    # message passing层间数据量化
     mp_quantizers = {
         "message_low": create_quantizer(
             qtype, qbits, ste, momentum, percentile, True, sample_prop
@@ -673,7 +674,7 @@ class CitGAT(torch.nn.Module):
             lq, mq = make_quantizers(
                 qtype,
                 qbits,
-                True,
+                True,##sysmetric quantization
                 ste=ste,
                 momentum=momentum,
                 percentile=percentile,

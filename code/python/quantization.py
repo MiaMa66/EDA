@@ -45,7 +45,7 @@ class Quantize(InplaceFunction):
 
         # save stuff for backprop (if STE not enabled)
         ctx.STE = ste
-        if not ste:
+        if not ste:#grandient clipping
             ctx.save_for_backward(input)
             ctx.qmin = qmin
             ctx.qmax = qmax
@@ -63,7 +63,7 @@ class Quantize(InplaceFunction):
     @staticmethod
     def backward(ctx, grad_output, scale, zp):
 
-        if ctx.STE:
+        if ctx.STE:# direct STE
             return grad_output, None, None, None, None, None, None, None
 
         # Applying gradient clippling as described here:
@@ -99,14 +99,14 @@ def sample_tensor(prop, x):
     mask = torch.bernoulli(probs, out=out)
     return x[mask]
 
-class IntegerQuantizer(nn.Module):
+class IntegerQuantizer(nn.Module):# 最上级为IntegerQuantizer实现momentum，返回值调用Quantize实现量化和去量化过程，并为backward过程的gradient clippling存数据.此函数在nets.py创建量化器时被调用,默认非对称量化
     def __init__(
         self,
         num_bits: int,
         signed: bool,
         use_momentum: bool,
         use_ste: bool,
-        symmetric: bool = False,
+        symmetric: bool = False,# 代码中没有设置，所以始终默认为非对称量化
         norm: bool = False,
         momentum: float = 0.01,
         percentile: Optional[float] = None,

@@ -8,6 +8,7 @@ sys.path.append("code/python/")
 from dataset import get_dataset
 from nets import GIN, CitGIN, SAGE, CitSAGE, GAT, CitGAT, GCN, CitGCN
 
+import pandas as pd
 parser = argparse.ArgumentParser()
 parser.add_argument("--epochs", type=int, default=100, help="epochs per one run")
 parser.add_argument("--runs", type=int, default=1, help="how many times to run training, best accuracy will be selected from all runs")
@@ -49,17 +50,38 @@ else:
     DQ = {"prob_mask_low": args.low, "prob_mask_change": args.change}
 
 # quantization parameters, selection below demonstrated better results for DegreeQuant
-ste = False
-momentum = False
+ste = False#true:ste;false:Gradient Clipping
+momentum = True
 percentile = 0.001
+print('-----------------------------------------')
+if ste:
+  print('vanilla STE')
+else:
+  print('STE with Gradient Clipping')
+  
+if momentum: 
+  print('momentum activated')
+else:
+  print('momentum nonactivated')
+  
+print(f'batch_size:{args.batch_size},epochs:{args.epochs},hidden:{args.hidden}')
 
 # save/load path
+'''
+##评估提供模型
 if args.trainapx > 0:
     outdir = os.path.join("models", args.dataset, args.net, qtype, 'apx'+str(args.trainapx))
     if not args.evalonly:
         args.apx = args.trainapx
 else:
     outdir = os.path.join("models", args.dataset, args.net, qtype)
+'''
+if args.trainapx > 0:#近似计算暂不考虑修改hidden
+    outdir = os.path.join("models", args.dataset, args.net, qtype, 'apx'+str(args.trainapx))
+    if not args.evalonly:
+        args.apx = args.trainapx
+else:
+    outdir = os.path.join("models", args.dataset, args.net, qtype, 'hidden'+str(args.hidden),'epochs'+str(args.epochs))#add hidden-customed folder 
 
 if not os.path.exists(outdir):
     os.makedirs(outdir)
@@ -72,6 +94,18 @@ run_citation = args.dataset=='Cora' or args.dataset=='CiteSeer' or args.dataset=
 # load dataset
 dataset = get_dataset(args.path, args.dataset, sparse=True, DQ=DQ)
 data = dataset[0]
+#print&save
+print(f'dataset:{dataset},data:{data}')
+print(f'data.x:{data.x}')
+csv_dir = os.path.join(outdir, 'csv_data')
+os.makedirs(csv_dir, exist_ok=True)  # 关键行
+csv_path1 = os.path.join(csv_dir, f'input.csv')      
+tensor_np1 = data.x.detach().cpu().numpy()
+df = pd.DataFrame(tensor_np1)
+df.to_csv(csv_path1, index=False, float_format='%.8f')
+print(f"  层 data.x 输入形状: {data.x.shape}")
+print(f"  均值: {data.x.mean().item():.4f}")
+print(f"  标准差: {data.x.std().item():.4f}")
 
 # load GNN
 if args.net == 'GIN':
@@ -214,7 +248,7 @@ print('Num. parameters: ', count_parameters(model))
 if args.apx > 0:
     print('Approximate mode #: ', args.apx)
 if run_citation:
-    acc = node_classification(
+    acc = node_classification(#node_classification will always be run whether train or only test!!
         model,
         data,
         args,
